@@ -43,10 +43,12 @@ Tuya encrypts the traffic to each plug with a **local key** that only Tuya's clo
    ```
    It asks for the data center, the Access ID and the Access Secret (hidden), finds your plugs, fetches each one's name and key, and switches nothing.
 
-The plug list goes to `~/Library/Application Support/Plugboard/plugs.json`, readable only by you. The Access ID and Secret are not stored.
+Setup asks for the Access ID and Secret only the first time: the Access ID goes to `~/Library/Application Support/Plugboard/cloud.json` and the Secret to your **Keychain**. Later runs use them on their own. `setup --new` asks again; `forget` removes them.
+
+The plug list goes to `~/Library/Application Support/Plugboard/plugs.json`, readable only by you.
 
 > [!NOTE]
-> Re-pairing a plug in the app gives it a new local key. Run setup again after that.
+> Adding a plug, or re-pairing one in the app (which gives it a new local key)? Just run `setup` again.
 
 ## 📦 Install
 
@@ -60,7 +62,7 @@ Needs only the Xcode Command Line Tools. When macOS asks whether Plugboard may f
 
 ```sh
 ./scripts/uninstall.sh         # quits and removes the app
-./scripts/uninstall.sh --all   # …and the plug list
+./scripts/uninstall.sh --all   # …and the plug list and saved Tuya project
 ```
 
 ## ⌨️ Command line
@@ -74,6 +76,9 @@ plug on desk       # by name (or part of it)…
 plug off 2         # …or by number from the list
 plug toggle lamp
 plug discover      # plugs announcing themselves on this network
+plug setup         # pick up new or re-paired plugs (uses the saved Tuya project)
+plug setup --new   # …with a different Tuya project
+plug forget        # remove the saved Access ID and Secret
 ```
 
 ## 🛠 Develop

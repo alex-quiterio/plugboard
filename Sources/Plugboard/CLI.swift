@@ -5,13 +5,16 @@ import PlugboardCore
 enum CLI {
     static func run(_ args: [String]) -> Int32 {
         switch args.first {
-        case "setup": return setup()
+        case "setup": return setup(new: args.contains("--new"))
+        case "forget": Credentials.forget(); print("Forgot the saved Tuya project."); return 0
         case "discover": return discover()
         case "list", "status": return list()
         case "on", "off", "toggle": return switchPlug(args[0], args.dropFirst().joined(separator: " "))
         default:
             print("""
-            usage: Plugboard setup              fetch your plugs' names and keys from Tuya (once)
+            usage: Plugboard setup              fetch your plugs' names and keys from Tuya
+                   Plugboard setup --new        …asking again for the Tuya project (Access ID and Secret)
+                   Plugboard forget             remove the saved Access ID and Secret
                    Plugboard discover           show the plugs announcing themselves on this network
                    Plugboard list               show each plug and whether it is on
                    Plugboard on|off|toggle <plug>   by number or name
@@ -22,7 +25,7 @@ enum CLI {
 
     // MARK: Setup
 
-    private static func setup() -> Int32 {
+    private static func setup(new: Bool) -> Int32 {
         print("""
         Plugboard setup
         ───────────────
@@ -31,14 +34,30 @@ enum CLI {
         After this, Plugboard talks to your plugs directly; nothing goes to the cloud.
 
         """)
-        print("Data center of your Tuya project:")
-        for (i, r) in TuyaCloud.regions.enumerated() { print("  \(i + 1). \(r.name)") }
-        let choice = prompt("Number [1]: ")
-        let region = TuyaCloud.regions[max(0, min(TuyaCloud.regions.count - 1, (Int(choice) ?? 1) - 1))]
-        let clientID = prompt("Access ID / Client ID: ")
-        guard let raw = getpass("Access Secret / Client Secret (hidden): ") else { return 1 }
-        let secret = String(cString: raw).trimmingCharacters(in: .whitespaces)
-        guard !clientID.isEmpty, !secret.isEmpty else { print("Both are needed."); return 1 }
+        let account: CloudAccount
+        let secret: String
+        let saved = new ? nil : Credentials.load()
+        if let saved {
+            account = saved.account
+            secret = saved.secret
+            let region = TuyaCloud.regions.first { $0.code == account.region }?.name ?? account.region
+            print("Using your saved Tuya project: \(region), Access ID \(account.clientID.prefix(6))…")
+            print("(To use another one: Plugboard setup --new)")
+        } else {
+            print("Data center of your Tuya project:")
+            for (i, r) in TuyaCloud.regions.enumerated() { print("  \(i + 1). \(r.name)") }
+            let choice = prompt("Number [1]: ")
+            let region = TuyaCloud.regions[max(0, min(TuyaCloud.regions.count - 1, (Int(choice) ?? 1) - 1))]
+            let clientID = prompt("Access ID / Client ID: ")
+            guard let raw = getpass("Access Secret / Client Secret (hidden): ") else { return 1 }
+            secret = String(cString: raw).trimmingCharacters(in: .whitespaces)
+            guard !clientID.isEmpty, !secret.isEmpty else { print("Both are needed."); return 1 }
+            account = CloudAccount(region: region.code, clientID: clientID)
+        }
+        guard let regionURL = TuyaCloud.regions.first(where: { $0.code == account.region })?.url else {
+            print("Unknown data center \(account.region). Run: Plugboard setup --new")
+            return 1
+        }
 
         print("\nListening for plugs on this network (10 s)…")
         var found: [String: Found] = [:]
@@ -49,11 +68,21 @@ enum CLI {
         }
         print("Heard \(found.count): \(found.values.map(\.ip).sorted().joined(separator: ", "))\n")
 
-        var cloud = TuyaCloud(baseURL: region.url, clientID: clientID, secret: secret)
+        var cloud = TuyaCloud(baseURL: regionURL, clientID: account.clientID, secret: secret)
         do { try cloud.login() } catch {
             print("Couldn't sign in to Tuya: \(error)")
-            print("Check the Access ID and Secret, and that the data center matches your project.")
+            print(saved == nil
+                ? "Check the Access ID and Secret, and that the data center matches your project."
+                : "The saved Access ID and Secret were refused. Run: Plugboard setup --new")
             return 1
+        }
+        if saved == nil {
+            do {
+                try Credentials.save(account, secret: secret)
+                print("Saved the Access ID, and the Secret in your Keychain: next time setup won't ask.\n")
+            } catch {
+                print("\(error); you'll be asked again next time.\n")
+            }
         }
 
         var plugs = Store.load()
