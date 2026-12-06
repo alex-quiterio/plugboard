@@ -7,13 +7,28 @@ public struct Plug: Codable, Identifiable, Hashable, Sendable {
     public var ip: String
     public var key: String
     public var version: String
+    /// Your own name for it in Plugboard. `name` is the one from the Tuya / Smart Life app.
+    public var alias: String?
 
-    public init(id: String, name: String, ip: String, key: String, version: String) {
+    public var displayName: String { alias.flatMap { $0.isEmpty ? nil : $0 } ?? name }
+
+    public init(id: String, name: String, ip: String, key: String, version: String, alias: String? = nil) {
         self.id = id
         self.name = name
         self.ip = ip
         self.key = key
         self.version = version
+        self.alias = alias
+    }
+
+    /// Matches "2" (position in `plugs`, from 1), an exact name, or a part of one.
+    public static func find(_ target: String, in plugs: [Plug]) -> Plug? {
+        let target = target.trimmingCharacters(in: .whitespaces)
+        guard !target.isEmpty else { return nil }
+        if let n = Int(target) { return plugs.indices.contains(n - 1) ? plugs[n - 1] : nil }
+        return plugs.first { $0.displayName.localizedCaseInsensitiveCompare(target) == .orderedSame }
+            ?? plugs.first { $0.name.localizedCaseInsensitiveCompare(target) == .orderedSame }
+            ?? plugs.first { $0.displayName.localizedCaseInsensitiveContains(target) }
     }
 }
 
@@ -34,6 +49,15 @@ public enum Store {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(plugs).write(to: url, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+
+    /// Gives a plug your own name; an empty one goes back to the app's name.
+    public static func rename(_ id: String, to alias: String) throws {
+        var plugs = load()
+        guard let i = plugs.firstIndex(where: { $0.id == id }) else { return }
+        let alias = alias.trimmingCharacters(in: .whitespacesAndNewlines)
+        plugs[i].alias = alias.isEmpty || alias == plugs[i].name ? nil : alias
+        try save(plugs)
     }
 
     /// Records a new address for a plug (routers hand out new ones now and then).

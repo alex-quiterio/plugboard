@@ -132,6 +132,7 @@ struct PanelView: View {
 private struct PlugRow: View {
     @EnvironmentObject private var state: AppState
     let row: AppState.Row
+    @StateObject private var edit = EditState()
 
     private var on: Bool { row.isOn == true }
 
@@ -148,7 +149,19 @@ private struct PlugRow: View {
             .animation(.easeOut(duration: 0.2), value: on)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(row.plug.name).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                if edit.active {
+                    TextField(row.plug.name, text: $edit.text)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13, weight: .medium))
+                        .onSubmit { state.rename(row.id, to: edit.text); edit.active = false }
+                        .onExitCommand { edit.active = false }
+                } else {
+                    Text(row.plug.displayName)
+                        .font(.system(size: 13, weight: .medium))
+                        .lineLimit(1)
+                        .onTapGesture(count: 2, perform: startRenaming)
+                        .help("Double-click to rename")
+                }
                 Text(row.error ?? (row.isOn == nil ? "Checking…" : row.plug.ip))
                     .font(.system(size: 10.5))
                     .foregroundStyle(row.error == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
@@ -167,5 +180,23 @@ private struct PlugRow: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .background(.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .contextMenu {
+            Button("Rename…", action: startRenaming)
+            if row.plug.alias != nil {
+                Button("Use the app's name (\(row.plug.name))") { state.rename(row.id, to: "") }
+            }
+        }
     }
+
+    private func startRenaming() {
+        edit.text = row.plug.displayName
+        edit.active = true
+    }
+}
+
+/// Plain ObservableObject instead of @State: @State is a macro on newer SDKs
+/// and the Command Line Tools ship without SwiftUI's macro plugin.
+private final class EditState: ObservableObject {
+    @Published var active = false
+    @Published var text = ""
 }

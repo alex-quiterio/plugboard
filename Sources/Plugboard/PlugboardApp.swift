@@ -76,6 +76,11 @@ final class AppState: ObservableObject {
         }
     }
 
+    func rename(_ id: String, to name: String) {
+        try? Store.rename(id, to: name)
+        reload()
+    }
+
     func allOff() {
         for row in rows where row.isOn != false { set(row.id, on: false) }
     }

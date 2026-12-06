@@ -10,6 +10,7 @@ enum CLI {
         case "discover": return discover()
         case "list", "status": return list()
         case "on", "off", "toggle": return switchPlug(args[0], args.dropFirst().joined(separator: " "))
+        case "rename": return rename(Array(args.dropFirst()))
         default:
             print("""
             usage: Plugboard setup              fetch your plugs' names and keys from Tuya
@@ -18,6 +19,7 @@ enum CLI {
                    Plugboard discover           show the plugs announcing themselves on this network
                    Plugboard list               show each plug and whether it is on
                    Plugboard on|off|toggle <plug>   by number or name
+                   Plugboard rename <number> <new name>   (no name: back to the app's name)
             """)
             return args.first == "help" ? 0 : 1
         }
@@ -89,9 +91,14 @@ enum CLI {
         for f in found.values.sorted(by: { $0.ip.compare($1.ip, options: .numeric) == .orderedAscending }) {
             do {
                 let device = try cloud.device(f.id)
-                let plug = Plug(id: f.id, name: device.name, ip: f.ip, key: device.key, version: f.version)
-                if let i = plugs.firstIndex(where: { $0.id == f.id }) { plugs[i] = plug } else { plugs.append(plug) }
-                print("  ✓ \(device.name)  (\(f.ip))")
+                var plug = Plug(id: f.id, name: device.name, ip: f.ip, key: device.key, version: f.version)
+                if let i = plugs.firstIndex(where: { $0.id == f.id }) {
+                    plug.alias = plugs[i].alias // your own name survives a new setup
+                    plugs[i] = plug
+                } else {
+                    plugs.append(plug)
+                }
+                print("  ✓ \(plug.displayName)  (\(f.ip))")
             } catch {
                 print("  ✗ \(f.ip): \(error)")
             }
@@ -114,7 +121,7 @@ enum CLI {
         print("Listening for plugs (10 s)…")
         var found: [String: Found] = [:]
         Discovery.listen(for: 10) { found[$0.id] = $0 }
-        let known = Dictionary(uniqueKeysWithValues: Store.load().map { ($0.id, $0.name) })
+        let known = Dictionary(uniqueKeysWithValues: Store.load().map { ($0.id, $0.displayName) })
         for f in found.values.sorted(by: { $0.ip < $1.ip }) {
             print("\(f.ip.padding(toLength: 16, withPad: " ", startingAt: 0)) \(f.id)  v\(f.version)  \(known[f.id] ?? "(not set up)")")
         }
@@ -128,26 +135,35 @@ enum CLI {
         for (i, plug) in plugs.enumerated() {
             let state: String
             do { state = try Plugs.isOn(plug).map { $0 ? "● on " : "○ off" } ?? "?" } catch { state = "⚠︎ \(error)" }
-            print("\(i + 1). \(plug.name.padding(toLength: 24, withPad: " ", startingAt: 0)) \(state)")
+            print("\(i + 1). \(plug.displayName.padding(toLength: 24, withPad: " ", startingAt: 0)) \(state)")
         }
         return 0
     }
 
     private static func switchPlug(_ verb: String, _ target: String) -> Int32 {
         let plugs = Store.load()
-        let match = Int(target).flatMap { plugs.indices.contains($0 - 1) ? plugs[$0 - 1] : nil }
-            ?? plugs.first { $0.name.localizedCaseInsensitiveCompare(target) == .orderedSame }
-            ?? plugs.first { $0.name.localizedCaseInsensitiveContains(target) && !target.isEmpty }
-        guard let plug = match else { print("No plug called \"\(target)\". Try: Plugboard list"); return 1 }
+        guard let plug = Plug.find(target, in: plugs) else { print("No plug called \"\(target)\". Try: Plugboard list"); return 1 }
         do {
             let on = verb == "toggle" ? !(try Plugs.isOn(plug) ?? false) : verb == "on"
             let now = try Plugs.set(plug, on: on)
-            print("\(plug.name): \(now ? "on" : "off")")
+            print("\(plug.displayName): \(now ? "on" : "off")")
             return 0
         } catch {
-            print("\(plug.name): \(error)")
+            print("\(plug.displayName): \(error)")
             return 1
         }
+    }
+
+    private static func rename(_ args: [String]) -> Int32 {
+        let plugs = Store.load()
+        guard let target = args.first, let plug = Plug.find(target, in: plugs) else {
+            print("usage: Plugboard rename <number> <new name>   (see: Plugboard list)")
+            return 1
+        }
+        let alias = args.dropFirst().joined(separator: " ")
+        do { try Store.rename(plug.id, to: alias) } catch { print("Couldn't save: \(error)"); return 1 }
+        print(alias.isEmpty ? "\(plug.displayName) → \(plug.name) (the app's name)" : "\(plug.displayName) → \(alias)")
+        return 0
     }
 
     private static func prompt(_ text: String) -> String {

@@ -22,6 +22,7 @@ It talks to them directly over your Wi-Fi: no hub, no cloud, no phone.
 
 - **A switch per plug** in a small menu bar panel, plus **All off** for leaving the house.
 - **Finds your plugs by itself.** Tuya plugs announce themselves on the network every few seconds; Plugboard listens, so it follows them when the router hands out new addresses.
+- **Your own names.** Double-click a plug's name in the panel (or right-click → Rename…). Setup keeps them.
 - **Stays in sync.** Switch a plug from your phone and the panel catches up. The menu bar icon fills in when anything is on.
 - **Works from Terminal too:** `Plugboard list`, `Plugboard on desk`, `Plugboard off 2`.
 
@@ -75,6 +76,7 @@ plug list          # each plug and whether it is on
 plug on desk       # by name (or part of it)…
 plug off 2         # …or by number from the list
 plug toggle lamp
+plug rename 2 TV corner   # your own name; `plug rename 2` goes back to the app's name
 plug discover      # plugs announcing themselves on this network
 plug setup         # pick up new or re-paired plugs (uses the saved Tuya project)
 plug setup --new   # …with a different Tuya project
