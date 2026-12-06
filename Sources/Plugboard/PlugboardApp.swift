@@ -33,6 +33,8 @@ final class AppState: ObservableObject {
     @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     var anyOn: Bool { rows.contains { $0.isOn == true } }
+    /// Every plug timed out: most likely macOS is blocking local network access for the app.
+    var looksBlocked: Bool { !rows.isEmpty && rows.allSatisfy { $0.error == TuyaError.timeout.description } }
     var onCount: Int { rows.filter { $0.isOn == true }.count }
 
     private var queues: [String: DispatchQueue] = [:]

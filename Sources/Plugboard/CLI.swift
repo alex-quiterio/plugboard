@@ -67,6 +67,13 @@ enum CLI {
                 print("  ✗ \(f.ip): \(error)")
             }
         }
+        if !plugs.contains(where: { found[$0.id] != nil }) {
+            let linked = cloud.linkedDeviceIDs()
+            print("\nNo keys fetched. Devices your Tuya project can see: "
+                + (linked.isEmpty ? "none (is your app account linked under Devices → Link App Account?)"
+                    : linked.map { "\($1) (\($0))" }.joined(separator: ", ")))
+            return 1
+        }
         do { try Store.save(plugs) } catch { print("Couldn't save: \(error)"); return 1 }
         print("\nSaved to \(Store.url.path) (readable only by you).\n")
         return list()

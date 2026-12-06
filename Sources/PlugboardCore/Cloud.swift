@@ -33,12 +33,30 @@ public struct TuyaCloud {
     }
 
     /// The plug's name in the app and its local key.
+    /// Tries the older device API, then the newer "thing" API: projects differ in which they allow.
     public func device(_ id: String) throws -> (name: String, key: String) {
-        let reply = try get("/v1.0/devices/\(id)")
-        guard let result = reply["result"] as? [String: Any], let key = result["local_key"] as? String else {
-            throw TuyaError.protocolError("Tuya sent no local key for \(id)")
+        var errors: [String] = []
+        for path in ["/v1.0/devices/\(id)", "/v2.0/cloud/thing/\(id)"] {
+            do {
+                let reply = try get(path)
+                guard let result = reply["result"] as? [String: Any], let key = result["local_key"] as? String,
+                      !key.isEmpty
+                else { errors.append("\(path): no local key in the answer"); continue }
+                return (result["name"] as? String ?? id, key)
+            } catch {
+                errors.append("\(path): \(error)")
+            }
         }
-        return (result["name"] as? String ?? id, key)
+        throw TuyaError.protocolError(errors.joined(separator: "\n      "))
+    }
+
+    /// The devices this project can see (those of the linked app accounts), for telling the user what's linked.
+    public func linkedDeviceIDs() -> [String: String] {
+        guard let reply = try? get("/v2.0/cloud/thing/device?page_size=20"),
+              let list = reply["result"] as? [[String: Any]] else { return [:] }
+        var out: [String: String] = [:]
+        for d in list { if let id = d["id"] as? String { out[id] = d["name"] as? String ?? id } }
+        return out
     }
 
     private func get(_ path: String) throws -> [String: Any] {

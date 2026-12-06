@@ -17,6 +17,7 @@ struct PanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
+            if state.looksBlocked { blockedBanner }
             if state.rows.isEmpty {
                 emptyState
             } else {
@@ -60,6 +61,27 @@ struct PanelView: View {
                     .disabled(!state.anyOn)
             }
         }
+    }
+
+    private var blockedBanner: some View {
+        Button {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork")!)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Allow Local Network access").font(.system(size: 12, weight: .semibold))
+                    Text("No plug answers. Turn on Plugboard in Privacy & Security → Local Network.")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Image(systemName: "arrow.up.forward.app").foregroundStyle(.secondary)
+            }
+            .padding(10)
+            .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 
     private var emptyState: some View {
