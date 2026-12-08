@@ -28,6 +28,7 @@ struct PanelView: View {
         }
         .padding(14)
         .frame(width: 300)
+        .background(PanelAnchor())
         // The panel opens with focus on its first button, drawing a stray ring around "All off".
         .focusEffectDisabled()
         .onAppear {
