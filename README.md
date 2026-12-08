@@ -9,6 +9,10 @@
 A tiny menu bar app for Tuya-based smart plugs (iQonic, Smart Life, Gosund, Nedis, Blitzwolf, and many more).<br>
 It talks to them directly over your Wi-Fi: no hub, no cloud, no phone.
 
+[![Download for Mac](https://img.shields.io/badge/Download_for_Mac-FF6B4D?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/alex-quiterio/plugboard/releases/latest/download/Plugboard.zip)
+&nbsp;
+[![Website](https://img.shields.io/badge/Website-7A3418?style=for-the-badge&logo=safari&logoColor=white)](https://alex-quiterio.github.io/plugboard/)
+
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-111?logo=apple)
 ![Swift](https://img.shields.io/badge/Swift-5.9-F05138?logo=swift&logoColor=white)
 ![Tuya local 3.4](https://img.shields.io/badge/Tuya_local-3.4-FF6B4D)
@@ -38,9 +42,9 @@ Tuya encrypts the traffic to each plug with a **local key** that only Tuya's clo
    In your plugs' app (iQonic, Smart Life or Tuya Smart), go to **Me**, tap the scan icon in the top corner, and scan it. Your plugs now show under **Devices**.
    > If your app has no scan option, add the plugs to the **Smart Life** app instead and link that.
 3. **Copy the keys of the project** from its **Overview** tab: **Access ID/Client ID** and **Access Secret/Client Secret**.
-4. **Run setup** on the same Wi-Fi as the plugs:
+4. **Run setup** on the same Wi-Fi as the plugs (use `~/Applications/…` if you built from source):
    ```sh
-   ~/Applications/Plugboard.app/Contents/MacOS/Plugboard setup
+   /Applications/Plugboard.app/Contents/MacOS/Plugboard setup
    ```
    It asks for the data center, the Access ID and the Access Secret (hidden), finds your plugs, fetches each one's name and key, and switches nothing.
 
@@ -53,13 +57,24 @@ The plug list goes to `~/Library/Application Support/Plugboard/plugs.json`, read
 
 ## 📦 Install
 
+1. **[Download Plugboard.zip](https://github.com/alex-quiterio/plugboard/releases/latest/download/Plugboard.zip)**, unzip it, and drag **Plugboard** into **Applications**.
+2. **Allow it to open.** Plugboard isn't notarized by Apple, so the first launch is blocked.
+   Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**. Or run:
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/Plugboard.app
+   ```
+3. **Allow Local Network access** when macOS asks whether Plugboard may find devices on your local network: that's how it reaches the plugs.
+4. Get your plugs' keys, once: see the setup above.
+
+### Build from source
+
+Needs only the Xcode Command Line Tools.
+
 ```sh
 git clone https://github.com/alex-quiterio/plugboard.git
 cd plugboard
 ./scripts/install.sh     # builds, copies to ~/Applications, launches
 ```
-
-Needs only the Xcode Command Line Tools. When macOS asks whether Plugboard may find devices on your local network, allow it: that's how it reaches the plugs.
 
 ```sh
 ./scripts/uninstall.sh         # quits and removes the app
@@ -71,7 +86,7 @@ Needs only the Xcode Command Line Tools. When macOS asks whether Plugboard may f
 The app binary doubles as a command-line tool:
 
 ```sh
-alias plug=~/Applications/Plugboard.app/Contents/MacOS/Plugboard
+alias plug=/Applications/Plugboard.app/Contents/MacOS/Plugboard   # ~/Applications/… if built from source
 plug list          # each plug and whether it is on
 plug on desk       # by name (or part of it)…
 plug off 2         # …or by number from the list
@@ -90,6 +105,8 @@ swift build
 ./scripts/bundle.sh             # build/Plugboard.app (UNIVERSAL=1 for arm64 + x86_64)
 ./scripts/release.sh            # universal build, zip, and GitHub release
 ```
+
+To release: bump `CFBundleShortVersionString` in `Support/Info.plist` and run `./scripts/release.sh`. It tags `v<version>` and uploads `Plugboard.zip`. The download buttons here and on the [website](https://alex-quiterio.github.io/plugboard/) (`docs/index.html`, served by GitHub Pages) point at `releases/latest/download/Plugboard.zip`, so they pick up the new build on their own.
 
 | Path | What lives there |
 |---|---|

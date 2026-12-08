@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plugboard · Switch your smart plugs from the Mac menu bar</title>
+<meta name="description" content="Plugboard is a tiny macOS menu bar app for Tuya-based smart plugs. It talks to them directly over your Wi-Fi: no hub, no cloud, no phone.">
+<link rel="icon" href="icon.png">
+<meta property="og:title" content="Plugboard">
+<meta property="og:description" content="Switch your smart plugs from the Mac menu bar, locally over Wi-Fi. Free and open source.">
+<meta property="og:image" content="icon.png">
+<style>
+  :root {
+    --bg: #120d0a;
+    --panel: rgba(255,255,255,.04);
+    --line: rgba(255,255,255,.10);
+    --text: #f6efe9;
+    --muted: #b5a69a;
+    --amber: #ffb24d;
+    --coral: #ff6b4d;
+    --deep: #7a3418;
+    --green: #34c759;
+    --radius: 18px;
+    --font: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text); font-family: var(--font);
+    line-height: 1.55; -webkit-font-smoothing: antialiased;
+    background-image:
+      radial-gradient(60rem 32rem at 10% -10%, rgba(255,140,60,.26), transparent 60%),
+      radial-gradient(40rem 24rem at 100% 0%, rgba(255,107,77,.12), transparent 60%);
+    background-repeat: no-repeat;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; }
+  .brand img { width: 32px; height: 32px; }
+  nav .links a { color: var(--muted); text-decoration: none; margin-left: 22px; font-size: 15px; }
+  nav .links a:hover { color: var(--text); }
+
+  .hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; padding: 48px 0 10px; }
+  .hero img.icon { width: 96px; height: 96px; filter: drop-shadow(0 16px 36px rgba(255,120,60,.4)); }
+  h1 { font-size: clamp(38px, 5.6vw, 60px); line-height: 1.05; margin: 14px 0 16px; letter-spacing: -.02em; }
+  h1 em { font-style: normal; color: var(--amber); }
+  .lede { font-size: clamp(17px, 2vw, 19px); color: var(--muted); margin: 0 0 28px; max-width: 520px; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; border-radius: 999px;
+    font-weight: 650; font-size: 16px; text-decoration: none; border: 1px solid var(--line);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.primary { background: linear-gradient(135deg, #ff9a3d, var(--coral)); border-color: transparent; color: #2a1206; box-shadow: 0 10px 30px rgba(255,120,60,.38); }
+  .btn.ghost { background: var(--panel); }
+  .btn svg { width: 18px; height: 18px; }
+  .meta { color: var(--muted); font-size: 13.5px; margin-top: 14px; }
+
+  /* Demo: a desktop with the menu bar panel, switches you can click */
+  .demo {
+    position: relative; border-radius: 22px; overflow: hidden; aspect-ratio: 10 / 9;
+    border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.5);
+    background: radial-gradient(120% 90% at 30% 0%, #8a4a22 0%, #3b1d10 45%, #170c08 100%);
+  }
+  .menubar { height: 26px; background: rgba(255,255,255,.08); display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 12px; font-size: 12px; color: rgba(255,255,255,.85); }
+  .menubar svg { width: 16px; height: 16px; }
+  .pop {
+    position: absolute; right: 12px; top: 34px; width: min(92%, 300px); border-radius: 16px; padding: 14px;
+    background: rgba(48,40,36,.82); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,.14);
+    box-shadow: 0 16px 40px rgba(0,0,0,.45);
+  }
+  .pop-head { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .pop-head .tile { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: linear-gradient(135deg, var(--amber), var(--coral)); }
+  .pop-head .tile svg { width: 17px; height: 17px; }
+  .pop-head b { display: block; font-size: 14px; line-height: 1.2; }
+  .pop-head small { color: var(--muted); font-size: 11.5px; }
+  .alloff { margin-left: auto; font: inherit; font-size: 11.5px; color: var(--text); cursor: pointer; background: rgba(255,255,255,.1); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
+  .alloff:disabled { opacity: .4; cursor: default; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 9px 2px; }
+  .row + .row { border-top: 1px solid rgba(255,255,255,.06); }
+  .row .dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.09); transition: background .2s; }
+  .row .dot svg { width: 14px; height: 14px; fill: rgba(255,255,255,.55); transition: fill .2s; }
+  .row.on .dot { background: rgba(255,178,77,.22); }
+  .row.on .dot svg { fill: var(--amber); }
+  .row .name { font-size: 13px; font-weight: 600; line-height: 1.2; }
+  .row .state { font-size: 11px; color: var(--muted); }
+  .switch { margin-left: auto; position: relative; width: 38px; height: 22px; border-radius: 999px; border: 0; padding: 0; cursor: pointer; background: rgba(255,255,255,.2); transition: background .2s; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: white; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  .row.on .switch { background: var(--green); }
+  .row.on .switch::after { transform: translateX(16px); }
+  .switch:focus-visible, .alloff:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .lamp { position: absolute; left: 9%; bottom: 0; width: 26%; }
+  .lamp .glow { position: absolute; left: 50%; top: 8%; width: 240%; aspect-ratio: 1; transform: translate(-50%, -40%); border-radius: 50%; background: radial-gradient(circle, rgba(255,190,90,.5), transparent 62%); opacity: 0; transition: opacity .35s; }
+  .lamp.on .glow { opacity: 1; }
+  .lamp svg { position: relative; display: block; width: 100%; }
+  .lamp .shade { fill: #5b4638; transition: fill .35s; }
+  .lamp.on .shade { fill: #ffcf7a; }
+  .caption { color: var(--muted); font-size: 13.5px; text-align: center; margin-top: 12px; }
+
+  section { padding: 90px 0 0; }
+  h2 { font-size: clamp(28px, 4vw, 38px); letter-spacing: -.015em; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 30px; max-width: 660px; }
+
+  .grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .card h3 { margin: 14px 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, var(--amber), var(--coral)); box-shadow: 0 6px 18px rgba(255,120,60,.3); }
+  .ico svg { width: 21px; height: 21px; stroke: #2a1206; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  .term {
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.7; white-space: pre; overflow-x: auto;
+    background: #0b0706; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; color: #e3d6cb;
+  }
+  .term .p { color: var(--amber); } .term .c { color: #7d6f64; } .term .on { color: var(--green); }
+  ul.clean { margin: 0; padding-left: 20px; color: var(--muted); }
+  ul.clean li { margin: 6px 0; }
+  ul.clean strong { color: var(--text); }
+
+  .steps { counter-reset: step; display: grid; gap: 16px; }
+  .step { display: grid; grid-template-columns: 44px 1fr; gap: 16px; }
+  .step::before {
+    counter-increment: step; content: counter(step); width: 44px; height: 44px; border-radius: 50%;
+    display: grid; place-items: center; font-weight: 700; color: #2a1206; background: linear-gradient(135deg, var(--amber), var(--coral));
+  }
+  .step h3 { margin: 8px 0 4px; font-size: 17px; }
+  .step p { margin: 0; color: var(--muted); }
+  .step > div { min-width: 0; }
+  code, pre { font-family: var(--mono); font-size: 13px; background: rgba(255,255,255,.07); border: 1px solid var(--line); border-radius: 8px; }
+  code { padding: 1px 6px; }
+  pre { padding: 12px 14px; overflow-x: auto; margin: 10px 0 0; }
+
+  .privacy { display: flex; gap: 18px; align-items: center; margin-top: 36px; padding: 20px 22px; border-radius: var(--radius); background: rgba(255,178,77,.07); border: 1px solid rgba(255,178,77,.25); }
+  .privacy svg { flex: none; width: 30px; height: 30px; stroke: var(--amber); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .privacy p { margin: 0; color: var(--muted); }
+  .privacy strong { color: var(--text); }
+
+  footer { padding: 90px 0 50px; color: var(--muted); font-size: 14px; text-align: center; }
+
+  @media (max-width: 860px) {
+    .hero, .split { grid-template-columns: 1fr; }
+    .hero { gap: 34px; }
+  }
+  @media (max-width: 640px) {
+    nav .links a:not(:last-child) { display: none; }
+    .demo { aspect-ratio: 4 / 5; }
+    .lamp { width: 34%; left: 4%; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#"><img src="icon.png" alt=""> Plugboard</a>
+    <div class="links">
+      <a href="#does">What it does</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/alex-quiterio/plugboard">GitHub</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <img class="icon" src="icon.png" alt="Plugboard icon: a wall socket on an amber tile">
+      <h1>Your smart plugs, <em>one click from the menu bar.</em></h1>
+      <p class="lede">Plugboard is a tiny Mac menu bar app for Tuya-based smart plugs: iQonic, Smart Life, Gosund, Nedis, Blitzwolf and many more. It talks to them directly over your Wi-Fi. No hub, no cloud, no phone.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/alex-quiterio/plugboard/releases/latest/download/Plugboard.zip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
+          Download for Mac
+        </a>
+        <a class="btn ghost" href="https://github.com/alex-quiterio/plugboard">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+          Source on GitHub
+        </a>
+      </div>
+      <p class="meta">Free · <span id="version">Latest version</span> · macOS 14 Sonoma or later · Apple silicon &amp; Intel</p>
+    </div>
+
+    <div>
+      <div class="demo" aria-label="Example: the Plugboard panel with three plugs. Click a switch to try it.">
+        <div class="menubar">
+          <svg id="mbicon" viewBox="0 0 24 24" aria-label="Plugboard menu bar icon"><path d="M8 2v5M16 2v5M5 7h14v4a7 7 0 0 1-5 6.7V22h-4v-4.3A7 7 0 0 1 5 11z" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>🔋</span><span>Tue 20:40</span>
+        </div>
+        <div class="lamp" id="lamp" aria-hidden="true">
+          <div class="glow"></div>
+          <svg viewBox="0 0 100 150"><path class="shade" d="M28 10h44l14 50H14z"/><rect x="47" y="60" width="6" height="70" fill="#2b201a"/><rect x="26" y="128" width="48" height="8" rx="4" fill="#2b201a"/></svg>
+        </div>
+        <div class="pop">
+          <div class="pop-head">
+            <div class="tile"><svg viewBox="0 0 24 24"><path d="M8 2v5M16 2v5M5 7h14v4a7 7 0 0 1-5 6.7V22h-4v-4.3A7 7 0 0 1 5 11z" fill="white" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div><b>Plugboard</b><small id="count">1 of 3 on</small></div>
+            <button class="alloff" id="alloff">All off</button>
+          </div>
+          <div id="rows"></div>
+        </div>
+      </div>
+      <p class="caption">Try the switches. The real ones answer just as fast.</p>
+    </div>
+  </header>
+
+  <section id="does">
+    <h2>What it does</h2>
+    <p class="sub">A switch per plug, in a small panel under the menu bar icon.</p>
+    <div class="grid4">
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="5"/><circle cx="16" cy="12" r="2.5"/></svg></div>
+        <h3>A switch per plug</h3>
+        <p>Flip one, or hit <strong>All off</strong> on your way out. The menu bar icon fills in when anything is on.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0M12 19h.01M2 8.5a14 14 0 0 1 20 0"/></svg></div>
+        <h3>Finds your plugs by itself</h3>
+        <p>Plugs announce themselves on the network every few seconds. Plugboard listens, and follows them to new addresses.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg></div>
+        <h3>Your own names</h3>
+        <p>Double-click a plug's name to rename it. Your names stay in Plugboard and survive a new setup.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.7L20 8M20 4v4h-4M20 12a8 8 0 0 1-13.7 5.7L4 16M4 20v-4h4"/></svg></div>
+        <h3>Stays in sync</h3>
+        <p>Switch a plug from your phone and the panel catches up on its own.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="cli">
+    <h2>Works from Terminal too</h2>
+    <p class="sub">The app binary doubles as a command-line tool, so plugs fit into scripts and shortcuts.</p>
+    <div class="split">
+      <div class="term" role="img" aria-label="Sample Terminal session"><span class="p">$</span> plug list
+1  Desk lamp     <span class="on">on</span>
+2  TV corner     off
+3  Coffee        off
+<span class="p">$</span> plug on coffee   <span class="c"># by name, or part of it</span>
+<span class="p">$</span> plug off 1       <span class="c"># or by number</span>
+<span class="p">$</span> plug toggle tv</div>
+      <ul class="clean">
+        <li><strong>list</strong>, <strong>on</strong>, <strong>off</strong>, <strong>toggle</strong>: by name or by number.</li>
+        <li><strong>rename</strong>: give a plug your own name.</li>
+        <li><strong>discover</strong>: see the plugs announcing themselves on this network.</li>
+        <li><strong>setup</strong>: pick up new or re-paired plugs.</li>
+        <li>Set the alias once:<br><code>alias plug=/Applications/Plugboard.app/Contents/MacOS/Plugboard</code></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Up and running</h2>
+    <p class="sub">Plugboard isn't on the App Store, so macOS asks you to confirm it once. Your plugs also need a one-time key from Tuya.</p>
+    <div class="steps">
+      <div class="step"><div>
+        <h3>Download and move it to Applications</h3>
+        <p><a href="https://github.com/alex-quiterio/plugboard/releases/latest/download/Plugboard.zip">Download Plugboard.zip</a>, open it, and drag <strong>Plugboard</strong> into your Applications folder.</p>
+      </div></div>
+      <div class="step"><div>
+        <h3>Allow it to open</h3>
+        <p>Plugboard isn't notarized by Apple, so the first launch is blocked. Open <strong>System Settings → Privacy &amp; Security</strong>, scroll down, and click <strong>Open Anyway</strong>. Or in Terminal:</p>
+        <pre>xattr -dr com.apple.quarantine /Applications/Plugboard.app</pre>
+      </div></div>
+      <div class="step"><div>
+        <h3>Allow Local Network access</h3>
+        <p>When macOS asks whether Plugboard may find devices on your local network, allow it. That's how it reaches the plugs.</p>
+      </div></div>
+      <div class="step"><div>
+        <h3>Fetch your plugs' keys, once</h3>
+        <p>Tuya encrypts the traffic to each plug with a local key. Create a free Tuya developer project, link the app you set your plugs up with, and run setup on the same Wi-Fi. The <a href="https://github.com/alex-quiterio/plugboard#-one-time-setup-get-your-plugs-keys">README walks through it</a>.</p>
+        <pre>/Applications/Plugboard.app/Contents/MacOS/Plugboard setup</pre>
+      </div></div>
+    </div>
+
+    <div class="privacy">
+      <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+      <p><strong>No cloud after setup.</strong> Plugboard contacts Tuya only when you run setup, to fetch the keys. Every switch after that goes straight from your Mac to the plug. The Tuya secret lives in your Keychain.</p>
+    </div>
+  </section>
+
+  <section id="limits">
+    <h2>Good to know</h2>
+    <ul class="clean">
+      <li>Your Mac has to be on the same network as the plugs.</li>
+      <li>Tuya plugs accept only a few connections at a time. If the phone app is holding one open, a switch can take a second try.</li>
+      <li>Only Tuya local protocol 3.4 is supported for now. Plugs on 3.3 or 3.5 aren't yet.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Plugboard · smart plugs from the menu bar ·
+    <a href="https://github.com/alex-quiterio/plugboard">GitHub</a> ·
+    <a href="https://github.com/alex-quiterio/plugboard/releases">All releases</a>
+  </footer>
+</div>
+
+<script>
+// The example panel: three made-up plugs you can switch.
+const plugs = [
+  { name: 'Desk lamp', on: true },
+  { name: 'TV corner', on: false },
+  { name: 'Coffee', on: false },
+];
+const plugIcon = '<svg viewBox="0 0 24 24"><path d="M8 2v5M16 2v5" stroke="currentColor" fill="none"/><path d="M5 7h14v4a7 7 0 0 1-5 6.7V22h-4v-4.3A7 7 0 0 1 5 11z"/></svg>';
+const rows = document.getElementById('rows');
+
+function render() {
+  rows.innerHTML = '';
+  plugs.forEach((plug, i) => {
+    const row = document.createElement('div');
+    row.className = 'row' + (plug.on ? ' on' : '');
+    row.innerHTML = `<div class="dot">${plugIcon}</div><div><div class="name"></div><div class="state">${plug.on ? 'On' : 'Off'}</div></div>`;
+    row.querySelector('.name').textContent = plug.name;
+    const sw = document.createElement('button');
+    sw.className = 'switch';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', plug.on);
+    sw.setAttribute('aria-label', plug.name);
+    sw.addEventListener('click', () => { plug.on = !plug.on; render(); rows.children[i].querySelector('.switch').focus(); });
+    row.appendChild(sw);
+    rows.appendChild(row);
+  });
+  const on = plugs.filter(p => p.on).length;
+  document.getElementById('count').textContent = `${on} of ${plugs.length} on`;
+  document.getElementById('alloff').disabled = on === 0;
+  document.querySelector('#mbicon path').setAttribute('fill', on ? 'white' : 'none');
+  document.getElementById('lamp').classList.toggle('on', plugs[0].on);
+}
+document.getElementById('alloff').addEventListener('click', () => { plugs.forEach(p => p.on = false); render(); });
+render();
+
+// Show the latest version number next to the download button. The button works without it.
+fetch('https://api.github.com/repos/alex-quiterio/plugboard/releases/latest')
+  .then(r => r.ok ? r.json() : null)
+  .then(release => { if (release && release.tag_name) document.getElementById('version').textContent = `Version ${release.tag_name.replace(/^v/, '')}`; })
+  .catch(() => {});
+</script>
+</body>
+</html>
